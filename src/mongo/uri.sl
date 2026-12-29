@@ -24,7 +24,38 @@ pub gc struct Config {
     app_name: str,
     max_bson_bytes: int,
     max_message_bytes: int,
+    // Made by the first connection and shared by the rest; tls_lock guards it.
     tls_context: rawptr,
+    tls_lock: mutex,
+}
+
+// A Config of a connection's own. The caller's is shared by every
+// connection made from it, a pool's included, and connecting changes the
+// host, the port, the SRV options and the negotiated limits.
+fn mongo_config_copy(c: Config) -> Config {
+    return Config {
+        host: c.host,
+        port: c.port,
+        srv: c.srv,
+        srv_service_name: c.srv_service_name,
+        database: c.database,
+        auth_source: c.auth_source,
+        auth_source_explicit: c.auth_source_explicit,
+        replica_set: c.replica_set,
+        replica_set_explicit: c.replica_set_explicit,
+        load_balanced: c.load_balanced,
+        load_balanced_explicit: c.load_balanced_explicit,
+        username: c.username,
+        password: c.password,
+        auth_mechanism: c.auth_mechanism,
+        tls: c.tls,
+        ca_file: c.ca_file,
+        app_name: c.app_name,
+        max_bson_bytes: c.max_bson_bytes,
+        max_message_bytes: c.max_message_bytes,
+        tls_context: c.tls_context,
+        tls_lock: c.tls_lock
+    };
 }
 
 pub fn new_config(host: str, port: int, database: str)
@@ -58,7 +89,8 @@ pub fn new_config(host: str, port: int, database: str)
         app_name: "",
         max_bson_bytes: DEFAULT_MAX_BSON_BYTES,
         max_message_bytes: DEFAULT_MAX_MESSAGE_BYTES,
-        tls_context: nullptr
+        tls_context: nullptr,
+        tls_lock: make_mutex()
     });
 }
 

@@ -56,12 +56,11 @@ pub fn new_pool_config_with_limits(config: Config, max_open: int,
     if max_waiters < 0 || max_waiters > 1000000 {
         return err("mongo.new_pool: max_waiters must be between 0 and 1000000");
     }
-    if config.tls && config.tls_context == nullptr {
-        let context = net.tls_client_ctx(config.ca_file);
-        guard let tls_context = context else let e = err_of(context) {
+    if config.tls {
+        let context = mongo_tls_context(config);
+        guard let _ctx = context else let e = err_of(context) {
             return err("mongo.new_pool: TLS context failed: " + e);
         }
-        config.tls_context = tls_context;
     }
     let no_idle: opt[MongoIdle] = none;
     let no_waiter: opt[MongoWaiter] = none;

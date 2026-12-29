@@ -11,7 +11,22 @@ pub fn connect(uri: str, deadline: until) -> result[Conn, str] {
     return connect_config(cfg, deadline);
 }
 
-pub fn connect_config(cfg: Config, deadline: until) -> result[Conn, str] {
+// The TLS context of a Config, made once however many tasks connect.
+fn mongo_tls_context(cfg: Config) -> result[rawptr, str] {
+    mutex_lock(cfg.tls_lock);
+    defer mutex_unlock(cfg.tls_lock);
+    if cfg.tls_context == nullptr {
+        let context = net.tls_client_ctx(cfg.ca_file);
+        guard let ctx = context else let e = err_of(context) {
+            return err(e);
+        }
+        cfg.tls_context = ctx;
+    }
+    return ok(cfg.tls_context);
+}
+
+pub fn connect_config(shared: Config, deadline: until) -> result[Conn, str] {
+    let cfg = mongo_config_copy(shared);
     if !mongo_host_valid(cfg.host) || cfg.port < 1 || cfg.port > 65535 {
         return err("mongo.connect: invalid host or port");
     }
@@ -35,6 +50,13 @@ pub fn connect_config(cfg: Config, deadline: until) -> result[Conn, str] {
        (!mongo_scram_ascii(cfg.username) || !mongo_scram_ascii(cfg.password)) {
         return err("mongo.connect: SCRAM-SHA-256 currently requires printable ASCII credentials");
     }
+    if cfg.tls {
+        let context = mongo_tls_context(shared);
+        guard let ctx = context else let e = err_of(context) {
+            return err("mongo.connect: TLS context failed: " + e);
+        }
+        cfg.tls_context = ctx;
+    }
     if cfg.srv {
         let discovery = mongo_srv_discover(cfg, deadline);
         guard let resolved = discovery else let e = err_of(discovery) {
@@ -50,16 +72,9 @@ fn mongo_connect_host(cfg: Config, host: str, port: int, deadline: until,
     if !mongo_host_valid(host) || port < 1 || port > 65535 {
         return err("mongo.connect: invalid seed host or port");
     }
-    let endpoint = cfg;
+    let endpoint = mongo_config_copy(cfg);
     endpoint.host = host;
     endpoint.port = port;
-    if endpoint.tls && endpoint.tls_context == nullptr {
-        let context = net.tls_client_ctx(endpoint.ca_file);
-        guard let ctx = context else let e = err_of(context) {
-            return err("mongo.connect: TLS context failed: " + e);
-        }
-        endpoint.tls_context = ctx;
-    }
     let dialed = net.dial_until(host, port, deadline);
     guard let fd = dialed else let e = err_of(dialed) {
         return err("mongo.connect: dial failed: " + e);

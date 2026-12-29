@@ -1079,6 +1079,7 @@ fn test_mongo_srv_connect_skips_secondary_and_selects_primary() {
 
     let parsed = parse_uri("mongodb+srv://cluster.example.com/db?replicaSet=rs-test&tls=false");
     guard let cfg = parsed else let e = err_of(parsed) { panic(e); }
+    let cfg_port = cfg.port;
     let seeds: [MongoSeed] = [];
     push(seeds, MongoSeed { host: "127.0.0.1", port: first_port });
     push(seeds, MongoSeed { host: "127.0.0.1", port: second_port });
@@ -1087,6 +1088,8 @@ fn test_mongo_srv_connect_skips_secondary_and_selects_primary() {
     guard let primary = connected else let e = err_of(connected) { panic(e); }
     assert(primary.is_writable_primary);
     assert(primary.config.port == second_port);
+    // The next connection from this Config looks the cluster up again.
+    assert(cfg.host == "cluster.example.com" && cfg.port == cfg_port);
     close_conn(primary);
     chan_recv(first_done);
     chan_recv(second_done);

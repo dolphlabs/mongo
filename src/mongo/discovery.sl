@@ -51,20 +51,12 @@ fn mongo_connect_seeds(cfg: Config, seeds: [MongoSeed], deadline: until)
     if len(seeds) == 0 {
         return err("mongo.connect: SRV lookup returned no usable seeds");
     }
-    let ready = cfg;
-    if ready.tls && ready.tls_context == nullptr {
-        let context = net.tls_client_ctx(ready.ca_file);
-        guard let tls_context = context else let e = err_of(context) {
-            return err("mongo.connect: TLS context failed: " + e);
-        }
-        ready.tls_context = tls_context;
-    }
     let last_error = "no seed accepted a connection";
     for seed in seeds {
         if until_hit(deadline) {
             return err("mongo.connect: deadline expired while selecting a writable primary");
         }
-        let attempt = mongo_connect_host(ready, seed.host, seed.port,
+        let attempt = mongo_connect_host(cfg, seed.host, seed.port,
                                          deadline, true);
         if let connection = attempt {
             return ok(connection);
