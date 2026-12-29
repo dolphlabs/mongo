@@ -7,7 +7,7 @@ Socket waits use slang's non-blocking `net` package.
 The API supports direct `mongodb://` connections and initial seed discovery
 through `mongodb+srv://`, verified TLS, SCRAM-SHA-256, raw commands, CRUD,
 aggregation cursors, sessions, replica-set transactions, and a bounded
-connection pool. It remains pre-release and has no stable tag.
+connection pool.
 
 ## Features and limits
 
@@ -73,16 +73,16 @@ indexes rather than making field lookup or array order ambiguous. `put`
 replaces an existing field in place, so it preserves document order without
 creating duplicate keys.
 
-## Install after release
+## Install
 
-After the first tagged release, add this pin to an application `slang.project`:
+Add this pin to an application `slang.project`:
 
 ```text
-pkg mongo git https://github.com/dolphlabs/mongo.git tag v0.1.0 dir src/mongo
+pkg mongo git https://github.com/dolphlabs/mongo.git tag v0.1.1 dir src/mongo
 ```
 
-Then run `slangc get` and import `mongo` from slang source. Until a release is
-tagged, the API and install pin are not stable.
+Then run `slangc get` and import `mongo` from slang source. The API may
+still change before 1.0.
 
 ## Example
 
